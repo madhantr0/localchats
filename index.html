@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>32-S3 Control Center</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-base: #0b0610;
+      --clay-surface: rgba(24, 14, 32, 0.82);
+      --clay-inner: rgba(18, 10, 25, 0.9);
+      --clay-highlight: rgba(255, 160, 210, 0.14);
+      --clay-border: rgba(216, 70, 130, 0.24);
+      --text: #f7eef5;
+      --muted: #a78fa8;
+      --crimson: #e11d48;
+      --purple: #8b5cf6;
+    }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      padding: 1.2rem;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      line-height: 1.45;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .liquid-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .blob {
+      position: absolute;
+      filter: blur(75px);
+      opacity: 0.45;
+      animation: liquidMorph 16s ease-in-out infinite alternate;
+    }
+    .blob-crimson {
+      width: 440px;
+      height: 440px;
+      top: -110px;
+      left: -90px;
+      background: radial-gradient(circle at 30% 30%, #fb7185, #be123c 65%, transparent);
+    }
+    .blob-purple {
+      width: 500px;
+      height: 500px;
+      bottom: -140px;
+      right: -100px;
+      background: radial-gradient(circle at 70% 70%, #a78bfa, #6d28d9 65%, transparent);
+      animation-delay: -6s;
+    }
+    .blob-core {
+      width: 340px;
+      height: 340px;
+      top: 42%;
+      left: 48%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle, rgba(225, 29, 72, 0.28), rgba(124, 58, 237, 0.28), transparent 70%);
+      animation-duration: 22s;
+    }
+
+    @keyframes liquidMorph {
+      0% { border-radius: 42% 58% 65% 35% / 44% 38% 62% 56%; transform: translate(0, 0) rotate(0deg) scale(1); }
+      50% { border-radius: 62% 38% 42% 58% / 56% 62% 38% 44%; transform: translate(28px, -22px) rotate(14deg) scale(1.06); }
+      100% { border-radius: 36% 64% 55% 45% / 48% 42% 58% 52%; transform: translate(-20px, 24px) rotate(-10deg) scale(0.96); }
+    }
+
+    .shell {
+      max-width: 1040px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    .panel {
+      background: var(--clay-surface);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 26px;
+      padding: 1.25rem 1.4rem;
+      border: 1px solid var(--clay-border);
+      box-shadow:
+        0 20px 42px rgba(4, 2, 8, 0.72),
+        inset 0 2px 3px var(--clay-highlight),
+        inset 0 -5px 12px rgba(7, 3, 12, 0.65);
+    }
+
+    .header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.9rem;
+    }
+
+    .brand { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
+
+    .shield-box {
+      width: 46px;
+      height: 46px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #e11d48, #7c3aed);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      flex-shrink: 0;
+      box-shadow:
+        0 10px 22px rgba(225, 29, 72, 0.35),
+        inset 0 2px 3px rgba(255, 255, 255, 0.4),
+        inset 0 -4px 8px rgba(40, 8, 45, 0.55);
+    }
+
+    .brand h1 {
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(120deg, #fda4af, #e879f9, #c084fc);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .brand p { font-size: 0.78rem; color: var(--muted); }
+
+    .status-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+
+    .pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.44rem 0.92rem;
+      border-radius: 999px;
+      background: var(--clay-inner);
+      border: 1px solid var(--clay-border);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), 0 1px 1px rgba(255, 255, 255, 0.06);
+      white-space: nowrap;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f43f5e;
+      box-shadow: 0 0 8px #f43f5e;
+      flex-shrink: 0;
+    }
+    .pill.online .dot { background: #34d399; box-shadow: 0 0 10px #34d399; }
+    .pill.online { color: #f1e6f5; }
+
+    button {
+      background: linear-gradient(135deg, #e11d48 0%, #9333ea 100%);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 16px;
+      padding: 0.62rem 1.15rem;
+      font-size: 0.83rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.14s ease, filter 0.15s ease, box-shadow 0.2s ease;
+      box-shadow:
+        0 8px 18px rgba(180, 28, 95, 0.35),
+        inset 0 2px 2px rgba(255, 255, 255, 0.32),
+        inset 0 -3px 6px rgba(35, 8, 45, 0.5);
+      white-space: nowrap;
+    }
+    button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    button:active { transform: translateY(1px) scale(0.98); }
+
+    button.is-on {
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      border-color: #6ee7b7;
+      color: #ecfdf5;
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.42), inset 0 1px 2px rgba(255,255,255,0.4);
+    }
+    button.is-off {
+      background: #140b1c;
+      border: 1px dashed rgba(244, 63, 94, 0.45);
+      color: #9c849e;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    button.ghost {
+      background: linear-gradient(145deg, #251633, #180e22);
+      border: 1px solid rgba(192, 132, 252, 0.25);
+      color: #e9d5ff;
+      box-shadow:
+        0 6px 14px rgba(0, 0, 0, 0.45),
+        inset 0 1px 2px rgba(255, 255, 255, 0.12),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.5);
+    }
+    button.danger {
+      background: linear-gradient(145deg, #be123c, #881337);
+      color: #ffe4e6;
+      padding: 0.42rem 0.82rem;
+      font-size: 0.76rem;
+      border-radius: 12px;
+      box-shadow: 0 6px 14px rgba(190, 18, 60, 0.32), inset 0 1px 2px rgba(255, 200, 210, 0.3);
+    }
+    button.approve {
+      background: linear-gradient(145deg, #059669, #065f46);
+      color: #d1fae5;
+      padding: 0.42rem 0.82rem;
+      font-size: 0.76rem;
+      border-radius: 12px;
+      box-shadow: 0 6px 14px rgba(5, 150, 105, 0.3), inset 0 1px 2px rgba(200, 255, 230, 0.3);
+    }
+
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.65rem;
+      margin-bottom: 0.95rem;
+    }
+    @media (max-width: 760px) { .stats-strip { grid-template-columns: repeat(2, 1fr); } }
+
+    .stat-tile {
+      background: var(--clay-inner);
+      border: 1px solid rgba(192, 132, 252, 0.2);
+      border-radius: 16px;
+      padding: 0.65rem 0.85rem;
+      box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.6);
+    }
+    .stat-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .stat-val { font-size: 0.92rem; font-weight: 800; color: #f7eef5; margin-top: 2px; }
+
+    .rgb-box {
+      background: var(--clay-inner);
+      border: 1px solid rgba(244, 63, 94, 0.25);
+      border-radius: 18px;
+      padding: 0.85rem 1rem;
+      box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.62);
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .rgb-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+    }
+    .rgb-controls {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 0.75rem;
+      align-items: center;
+    }
+    @media (max-width: 680px) { .rgb-controls { grid-template-columns: 1fr; } }
+
+    input[type="color"] {
+      width: 44px; height: 38px; border: none; border-radius: 12px;
+      background: transparent; cursor: pointer;
+    }
+    select {
+      background: #1a0f24; color: var(--text);
+      border: 1px solid rgba(192, 132, 252, 0.28);
+      border-radius: 12px; padding: 0.45rem 0.75rem;
+      font-size: 0.8rem; font-weight: 600; outline: none;
+    }
+    input[type="range"] { accent-color: #e11d48; width: 100%; cursor: pointer; }
+
+    .alert-bar {
+      background: linear-gradient(135deg, rgba(136, 19, 55, 0.88), rgba(76, 29, 149, 0.85));
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(251, 113, 133, 0.55);
+      border-radius: 22px;
+      padding: 1rem 1.25rem;
+      display: none;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.8rem;
+      box-shadow: 0 14px 30px rgba(225, 29, 72, 0.35), inset 0 2px 3px rgba(255, 255, 255, 0.25);
+    }
+    .alert-bar strong { color: #ffe4e6; font-size: 0.9rem; }
+    .alert-bar p { color: #f5d0fe; font-size: 0.8rem; margin-top: 2px; }
+
+    .section-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #c4a7c7;
+      margin-bottom: 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.8rem;
+    }
+    @media (max-width: 760px) { .form-grid { grid-template-columns: 1fr; } }
+
+    .field-row { display: flex; gap: 0.55rem; align-items: center; }
+
+    input[type="text"], input[type="password"] {
+      flex: 1;
+      min-width: 0;
+      background: var(--clay-inner);
+      border: 1px solid rgba(192, 132, 252, 0.22);
+      border-radius: 15px;
+      padding: 0.58rem 0.9rem;
+      color: var(--text);
+      font-size: 0.86rem;
+      outline: none;
+      box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input:focus {
+      border-color: #f43f5e;
+      box-shadow: inset 0 3px 7px rgba(0, 0, 0, 0.65), 0 0 0 3px rgba(225, 29, 72, 0.22);
+    }
+
+    .toggles-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      margin-top: 0.95rem;
+      padding-top: 0.95rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      align-items: center;
+      justify-content: space-between;
+    }
+    .pwd-row { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; flex: 1; }
+    .feat-group { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+
+    .feat-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: 14px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .state-tag {
+      font-size: 0.68rem;
+      padding: 1px 6px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.45fr;
+      gap: 1.1rem;
+    }
+    @media (max-width: 800px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      max-height: 340px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .list::-webkit-scrollbar { width: 5px; }
+    .list::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #e11d48, #8b5cf6);
+      border-radius: 10px;
+    }
+
+    .row-card {
+      background: linear-gradient(145deg, rgba(35, 20, 46, 0.85), rgba(22, 12, 30, 0.92));
+      border: 1px solid rgba(244, 63, 94, 0.18);
+      border-radius: 16px;
+      padding: 0.68rem 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 0.84rem;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 1px 2px rgba(255, 200, 230, 0.12);
+    }
+    .row-card.admin-msg {
+      background: linear-gradient(145deg, rgba(88, 28, 135, 0.45), rgba(136, 19, 55, 0.38));
+      border-color: rgba(232, 121, 249, 0.38);
+    }
+    .msg-reacts {
+      margin-top: 5px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .admin-react-chip {
+      background: rgba(232, 121, 249, 0.16);
+      border: 1px solid rgba(232, 121, 249, 0.35);
+      border-radius: 10px;
+      padding: 1px 7px;
+      font-size: 0.74rem;
+      color: #fae8ff;
+    }
+    .sub-text { font-size: 0.72rem; color: var(--muted); word-break: break-word; }
+    .flag-tag {
+      background: rgba(225, 29, 72, 0.22);
+      color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      padding: 1px 7px;
+      border-radius: 8px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      margin-left: 6px;
+    }
+    .chat-compose {
+      display: flex;
+      gap: 0.55rem;
+      margin-top: 0.85rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .empty { color: var(--muted); font-size: 0.8rem; padding: 0.6rem 0; }
+
+    @media (max-width: 600px) {
+      body { padding: 0.7rem; }
+      .shell { gap: 0.8rem; }
+      .panel { border-radius: 20px; padding: 1rem; }
+      .blob { width: 260px; height: 260px; filter: blur(60px); }
+
+      .header-bar { flex-direction: column; align-items: stretch; gap: 0.75rem; }
+      .brand h1 { font-size: 1.08rem; }
+      .status-group { width: 100%; }
+      .status-group .pill { flex: 1; justify-content: center; font-size: 0.74rem; }
+      #connectBtn { width: 100%; }
+
+      .pwd-row { width: 100%; }
+      .pwd-row input[type="text"], .pwd-row input[type="password"] { flex: 1 1 140px; }
+      .feat-group { width: 100%; }
+
+      .messages { max-height: 260px; }
+      .row-card { flex-wrap: wrap; padding: 0.6rem 0.75rem; }
+      .chat-compose button { padding: 0.58rem 0.95rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="liquid-bg" aria-hidden="true">
+    <div class="blob blob-crimson"></div>
+    <div class="blob blob-purple"></div>
+    <div class="blob blob-core"></div>
+  </div>
+
+  <div class="shell">
+    <!-- 5-Report Decision Alert -->
+    <div class="alert-bar" id="alertBanner">
+      <div>
+        <strong>Moderation Alert: 5+ Peer Reports</strong>
+        <p id="alertText">A user has reached the report threshold.</p>
+      </div>
+      <div style="display:flex; gap:0.5rem;">
+        <button class="danger" id="alertKickBtn">Kick User</button>
+        <button class="ghost" id="alertDismissBtn">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- Top Header -->
+    <div class="panel header-bar">
+      <div class="brand">
+        <div class="shield-box" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1>32-S3 Control Center</h1>
+          <p>Always-On Hotspot · 15 Guest Slots + USB Admin</p>
+        </div>
+      </div>
+      <div class="status-group">
+        <span class="pill" id="connPill"><span class="dot"></span><span id="connText">Disconnected</span></span>
+        <button id="connectBtn">Connect OTG</button>
+      </div>
+    </div>
+
+    <!-- One Box: ESP32-S3 State + RGB Color Packs, Brightness & OFF -->
+    <div class="panel">
+      <div class="section-title">
+        <span>ESP32-S3 State & Onboard RGB Control</span>
+        <span class="sub-text" id="rgbStateBadge">RGB: OFF · GPIO 48</span>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-tile">
+          <div class="stat-label">Cores & Clock</div>
+          <div class="stat-val" id="statCores">--</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Free RAM (Heap)</div>
+          <div class="stat-val" id="statHeap">--</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Free PSRAM</div>
+          <div class="stat-val" id="statPsram">--</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-label">Uptime</div>
+          <div class="stat-val" id="statUptime">--</div>
+        </div>
+      </div>
+
+      <div class="rgb-box">
+        <div class="rgb-top">
+          <div style="display:flex; align-items:center; gap:0.55rem; flex-wrap:wrap;">
+            <input type="color" id="rgbColorPicker" value="#a855f7" title="Pick RGB Color" />
+            <select id="rgbPackSel" title="Color Pack">
+              <option value="Rainbow">Rainbow</option>
+              <option value="Fire">Fire</option>
+              <option value="Emerald">Emerald</option>
+              <option value="Ocean">Ocean</option>
+              <option value="Sunset">Sunset</option>
+              <option value="Ice">Ice</option>
+              <option value="Lava">Lava</option>
+              <option value="Pastel">Pastel</option>
+              <option value="Neon">Neon</option>
+              <option value="Forest">Forest</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:0.45rem; align-items:center;">
+            <button type="button" class="is-on" id="rgbOffBtn" style="padding:0.48rem 0.9rem; font-size:0.78rem;">OFF (Default)</button>
+            <button type="button" class="ghost" id="applyRgbBtn" style="padding:0.48rem 0.95rem; font-size:0.78rem;">Apply RGB</button>
+          </div>
+        </div>
+
+        <div class="rgb-controls">
+          <span class="sub-text">Brightness: <strong id="brightVal">0</strong>/255</span>
+          <input type="range" id="rgbBrightRange" min="0" max="255" value="0" />
+          <span class="sub-text" id="rgbHexLabel">#000000</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Room Configuration -->
+    <div class="panel">
+      <div class="section-title">
+        <span>Room Configuration</span>
+        <button class="ghost" id="clearBansBtn" style="padding:0.3rem 0.75rem; font-size:0.74rem; border-radius:12px;">Reset Kick History</button>
+      </div>
+
+      <div class="form-grid">
+        <div class="field-row">
+          <input type="text" id="ssidInput" placeholder="Hotspot SSID (e.g., Hello Chat)" maxlength="31" />
+          <button id="saveSsidBtn">Set SSID</button>
+        </div>
+        <div class="field-row">
+          <input type="text" id="descInput" placeholder="Room description banner..." maxlength="180" />
+          <button id="saveDescBtn">Set Banner</button>
+        </div>
+      </div>
+
+      <div class="toggles-row">
+        <div class="pwd-row">
+          <button type="button" class="feat-pill-btn is-off" id="pwdStateBtn">
+            <span>Password</span><span class="state-tag" id="pwdStateTag">OFF</span>
+          </button>
+          <input type="text" id="pwdInput" placeholder="Set join password..." maxlength="20" />
+          <button class="ghost" id="savePwdBtn">Apply</button>
+        </div>
+
+        <div class="feat-group">
+          <button type="button" class="feat-pill-btn is-on" id="reactStateBtn">
+            <span>Reactions</span><span class="state-tag" id="reactStateTag">ON</span>
+          </button>
+          <button type="button" class="feat-pill-btn is-on" id="reportStateBtn">
+            <span>Reporting</span><span class="state-tag" id="reportStateTag">ON</span>
+          </button>
+          <button type="button" class="feat-pill-btn is-on" id="slowStateBtn">
+            <span>Cooldown</span><span class="state-tag" id="slowStateTag">ON</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Waiting Room Approval Queue -->
+    <div class="panel" id="waitingPanel" style="display:none; border-color: rgba(244, 63, 94, 0.5);">
+      <div class="section-title" style="color:#fda4af;">
+        <span>Entry Permission Requests (<span id="waitCount">0</span>)</span>
+      </div>
+      <div class="list" id="waitList"></div>
+    </div>
+
+    <!-- Users & Live Conversation -->
+    <div class="main-grid">
+      <div class="panel">
+        <div class="section-title">
+          <span>Active Guests (<span id="userCount">0/15</span>)</span>
+        </div>
+        <div class="list" id="userList">
+          <div class="empty">Connect OTG to view connected guests.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="section-title">
+          <span>Live Conversation</span>
+        </div>
+        <div class="list" id="chatLog">
+          <div class="empty">No messages yet.</div>
+        </div>
+        <div class="chat-compose">
+          <input type="text" id="adminMsgInput" placeholder="Send message as Admin..." maxlength="50" />
+          <button id="adminSendBtn">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Firmware Flasher -->
+    <div class="panel header-bar">
+      <div>
+        <div style="font-size:0.9rem; font-weight:700;">OTG Firmware Flasher</div>
+        <p class="sub-text">Flash compiled ESP32-S3 binary directly over USB.</p>
+      </div>
+      <esp-web-install-button manifest="./manifest.json"></esp-web-install-button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { serial as polyfillSerial } from 'https://cdn.jsdelivr.net/npm/web-serial-polyfill@1.0.15/+esm';
+
+    const PACK_COLORS = {
+      Rainbow: '#a855f7',
+      Fire:    '#f97316',
+      Emerald: '#10b981',
+      Ocean:   '#0ea5e9',
+      Sunset:  '#ec4899',
+      Ice:     '#67e8f9',
+      Lava:    '#ef4444',
+      Pastel:  '#f9a8d4',
+      Neon:    '#22d3ee',
+      Forest:  '#22c55e'
+    };
+
+    let port, writer, statsTimer = null;
+    let alertTargetId = null;
+    let rgbIsOn = false;
+
+    let stateFlags = {
+      pwdEnabled: false,
+      reactions: true,
+      reports: true,
+      slowmode: true
+    };
+
+    const connectBtn = document.getElementById('connectBtn');
+    const connPill = document.getElementById('connPill');
+    const connText = document.getElementById('connText');
+    const ssidInput = document.getElementById('ssidInput');
+    const descInput = document.getElementById('descInput');
+    const pwdInput = document.getElementById('pwdInput');
+
+    const pwdStateBtn = document.getElementById('pwdStateBtn');
+    const pwdStateTag = document.getElementById('pwdStateTag');
+    const reactStateBtn = document.getElementById('reactStateBtn');
+    const reactStateTag = document.getElementById('reactStateTag');
+    const reportStateBtn = document.getElementById('reportStateBtn');
+    const reportStateTag = document.getElementById('reportStateTag');
+    const slowStateBtn = document.getElementById('slowStateBtn');
+    const slowStateTag = document.getElementById('slowStateTag');
+
+    const rgbColorPicker = document.getElementById('rgbColorPicker');
+    const rgbPackSel = document.getElementById('rgbPackSel');
+    const rgbBrightRange = document.getElementById('rgbBrightRange');
+    const brightVal = document.getElementById('brightVal');
+    const rgbHexLabel = document.getElementById('rgbHexLabel');
+    const rgbOffBtn = document.getElementById('rgbOffBtn');
+    const rgbStateBadge = document.getElementById('rgbStateBadge');
+
+    const waitingPanel = document.getElementById('waitingPanel');
+    const waitCount = document.getElementById('waitCount');
+    const waitList = document.getElementById('waitList');
+    const userCount = document.getElementById('userCount');
+    const userList = document.getElementById('userList');
+    const chatLog = document.getElementById('chatLog');
+    const adminMsgInput = document.getElementById('adminMsgInput');
+    const alertBanner = document.getElementById('alertBanner');
+    const alertText = document.getElementById('alertText');
+
+    function setBtnState(btn, tag, isOn) {
+      btn.classList.toggle('is-on', !!isOn);
+      btn.classList.toggle('is-off', !isOn);
+      tag.textContent = isOn ? 'ON' : 'OFF';
+    }
+
+    function syncToggleButtonsUI() {
+      setBtnState(pwdStateBtn, pwdStateTag, stateFlags.pwdEnabled);
+      setBtnState(reactStateBtn, reactStateTag, stateFlags.reactions);
+      setBtnState(reportStateBtn, reportStateTag, stateFlags.reports);
+      setBtnState(slowStateBtn, slowStateTag, stateFlags.slowmode);
+    }
+    syncToggleButtonsUI();
+
+    function syncRgbOffBtnUI() {
+      rgbOffBtn.classList.toggle('is-on', !rgbIsOn);
+      rgbOffBtn.classList.toggle('is-off', rgbIsOn);
+      rgbOffBtn.textContent = rgbIsOn ? 'Turn OFF' : 'OFF (Default)';
+      rgbStateBadge.textContent = rgbIsOn
+        ? `RGB: ON (${rgbPackSel.value}) · GPIO 48`
+        : 'RGB: OFF · GPIO 48';
+    }
+    syncRgbOffBtnUI();
+
+    function playAlertTone() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(740, ctx.currentTime);
+        osc.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.22);
+      } catch (e) {}
+    }
+
+    async function sendCmd(cmd) {
+      if (!writer) return alert('Connect ESP32-S3 via OTG first.');
+      await writer.write(new TextEncoder().encode(cmd + '\n'));
+    }
+
+    function formatUptime(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return `${h}h ${m}m ${s}s`;
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      return {
+        r: parseInt(clean.substring(0, 2), 16) || 0,
+        g: parseInt(clean.substring(2, 4), 16) || 0,
+        b: parseInt(clean.substring(4, 6), 16) || 0
+      };
+    }
+
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    rgbPackSel.addEventListener('change', () => {
+      const packHex = PACK_COLORS[rgbPackSel.value] || '#a855f7';
+      rgbColorPicker.value = packHex;
+      rgbHexLabel.textContent = packHex.toUpperCase();
+    });
+
+    rgbBrightRange.addEventListener('input', () => {
+      brightVal.textContent = rgbBrightRange.value;
+    });
+
+    rgbColorPicker.addEventListener('input', () => {
+      rgbHexLabel.textContent = rgbColorPicker.value.toUpperCase();
+    });
+
+    rgbOffBtn.addEventListener('click', () => {
+      rgbIsOn = false;
+      rgbBrightRange.value = 0;
+      brightVal.textContent = '0';
+      rgbHexLabel.textContent = '#000000';
+      syncRgbOffBtnUI();
+      if (writer) {
+        sendCmd(`SET_RGB:0:0:0:0:0:${rgbPackSel.value}:solid`);
+      }
+    });
+
+    document.getElementById('applyRgbBtn').addEventListener('click', () => {
+      const picked = hexToRgb(rgbColorPicker.value);
+      let bright = parseInt(rgbBrightRange.value, 10) || 0;
+      if (bright === 0) {
+        bright = 80;
+        rgbBrightRange.value = 80;
+        brightVal.textContent = '80';
+      }
+      rgbIsOn = true;
+      const variant = rgbPackSel.value === 'Rainbow' ? 'rainbow' : 'solid';
+
+      rgbHexLabel.textContent = rgbToHex(picked.r, picked.g, picked.b);
+      syncRgbOffBtnUI();
+      if (writer) {
+        sendCmd(`SET_RGB:1:${picked.r}:${picked.g}:${picked.b}:${bright}:${rgbPackSel.value}:${variant}`);
+      }
+    });
+
+    connectBtn.addEventListener('click', async () => {
+      try {
+        const serialApi = ('serial' in navigator) ? navigator.serial : polyfillSerial;
+        port = await serialApi.requestPort();
+        await port.open({ baudRate: 115200 });
+        writer = port.writable.getWriter();
+        connPill.classList.add('online');
+        connText.textContent = 'OTG Connected';
+        readLoop();
+        setTimeout(() => sendCmd('GET_STATE'), 400);
+        if (statsTimer) clearInterval(statsTimer);
+        statsTimer = setInterval(() => { if (writer) sendCmd('GET_STATE'); }, 4000);
+      } catch (err) {
+        alert('OTG Connection failed: ' + err.message);
+      }
+    });
+
+    async function readLoop() {
+      const reader = port.readable.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          handleSerialLine(line.trim());
+        }
+      }
+    }
+
+    function esc(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function renderAdminReacts(msgId, counts) {
+      const box = document.getElementById(`admin-reacts-${msgId}`);
+      if (!box) return;
+      box.innerHTML = '';
+      Object.entries(counts || {}).forEach(([em, cnt]) => {
+        if (cnt > 0) {
+          const span = document.createElement('span');
+          span.className = 'admin-react-chip';
+          span.textContent = `${em} ${cnt}`;
+          box.appendChild(span);
+        }
+      });
+    }
+
+    function handleSerialLine(line) {
+      if (!line.startsWith('{')) return;
+      try {
+        const data = JSON.parse(line);
+        if (data.event === 'state') {
+          if (document.activeElement !== ssidInput) ssidInput.value = data.ssid;
+          if (document.activeElement !== descInput) descInput.value = data.desc;
+          stateFlags.pwdEnabled = !!data.pwdEnabled;
+          if (document.activeElement !== pwdInput) pwdInput.value = data.roomPwd || '';
+          stateFlags.reactions = data.reactions !== false;
+          stateFlags.reports = data.reports !== false;
+          stateFlags.slowmode = data.slowmode !== false;
+          syncToggleButtonsUI();
+
+          if (data.cores !== undefined) {
+            document.getElementById('statCores').textContent = `${data.cores}-Core @ ${data.cpuMhz}MHz`;
+            document.getElementById('statHeap').textContent = `${data.freeHeapKb} / ${data.totalHeapKb} KB`;
+            document.getElementById('statPsram').textContent = `${data.freePsramKb} / ${data.totalPsramKb} KB`;
+            document.getElementById('statUptime').textContent = formatUptime(data.uptimeSec || 0);
+          }
+
+          if (data.rgb) {
+            rgbIsOn = !!data.rgb.enabled;
+            if (data.rgb.pack && document.activeElement !== rgbPackSel) {
+              rgbPackSel.value = data.rgb.pack;
+            }
+            if (document.activeElement !== rgbBrightRange) {
+              const br = data.rgb.bright ?? 0;
+              rgbBrightRange.value = br;
+              brightVal.textContent = br;
+            }
+            if (rgbIsOn) {
+              const hex = rgbToHex(data.rgb.r || 0, data.rgb.g || 0, data.rgb.b || 0);
+              if (document.activeElement !== rgbColorPicker) rgbColorPicker.value = hex;
+              rgbHexLabel.textContent = hex;
+            } else {
+              rgbHexLabel.textContent = '#000000';
+            }
+            syncRgbOffBtnUI();
+          }
+
+          userCount.textContent = `${data.count}/15`;
+          userList.innerHTML = '';
+          if (!data.clients.length) {
+            userList.innerHTML = '<div class="empty">No active guests connected.</div>';
+          }
+          data.clients.forEach(c => {
+            const div = document.createElement('div');
+            div.className = 'row-card';
+            const repHtml = c.reports > 0 ? `<span class="flag-tag">${c.reports}/5 Reports</span>` : '';
+            div.innerHTML = `
+              <div>
+                <strong>${esc(c.name)}</strong>${repHtml}
+                <div class="sub-text">${esc(c.ip)} · ${esc(c.mac)}</div>
+              </div>
+              <button class="danger" onclick="kickUser(${c.id})">Kick</button>
+            `;
+            userList.appendChild(div);
+          });
+
+          const waiting = data.waiting || [];
+          waitCount.textContent = waiting.length;
+          waitingPanel.style.display = waiting.length ? 'block' : 'none';
+          waitList.innerHTML = '';
+          waiting.forEach(w => {
+            const div = document.createElement('div');
+            div.className = 'row-card';
+            div.innerHTML = `
+              <div>
+                <strong>${esc(w.name)}</strong>
+                <div class="sub-text">${esc(w.reason)} · ${esc(w.mac)}</div>
+              </div>
+              <div style="display:flex; gap:0.4rem;">
+                <button class="approve" onclick="approveUser(${w.id})">Allow</button>
+                <button class="danger" onclick="denyUser(${w.id})">Deny</button>
+              </div>
+            `;
+            waitList.appendChild(div);
+          });
+        } 
+        else if (data.event === 'chat') {
+          if (chatLog.querySelector('.empty')) chatLog.innerHTML = '';
+          const div = document.createElement('div');
+          div.className = 'row-card' + (data.isAdmin ? ' admin-msg' : '');
+          const actionBtn = data.isAdmin
+            ? '<span class="sub-text">Host</span>'
+            : `<button class="danger" onclick="kickUser(${data.id})">Kick</button>`;
+          div.innerHTML = `
+            <div style="white-space:pre-wrap; flex:1;">
+              <div><strong style="color:${data.isAdmin ? '#f0abfc' : '#fda4af'}">${esc(data.name)}:</strong> ${esc(data.text)}</div>
+              <div class="msg-reacts" id="admin-reacts-${data.msgId}"></div>
+            </div>
+            ${actionBtn}
+          `;
+          chatLog.appendChild(div);
+          chatLog.scrollTop = chatLog.scrollHeight;
+        }
+        else if (data.event === 'react') {
+          renderAdminReacts(data.msgId, data.counts);
+        }
+        else if (data.event === 'alert') {
+          alertTargetId = data.id;
+          alertText.textContent = `${data.name} (${data.ip}) received ${data.reports} reports. Kick from room?`;
+          alertBanner.style.display = 'flex';
+          playAlertTone();
+        }
+      } catch (e) {}
+    }
+
+    window.kickUser = (id) => {
+      sendCmd(`KICK:${id}`);
+      if (alertTargetId === id) alertBanner.style.display = 'none';
+    };
+    window.approveUser = (id) => sendCmd(`APPROVE:${id}`);
+    window.denyUser = (id) => sendCmd(`DENY:${id}`);
+
+    document.getElementById('alertKickBtn').addEventListener('click', () => {
+      if (alertTargetId !== null) window.kickUser(alertTargetId);
+    });
+    document.getElementById('alertDismissBtn').addEventListener('click', () => {
+      if (alertTargetId !== null) sendCmd(`DISMISS_REPORT:${alertTargetId}`);
+      alertBanner.style.display = 'none';
+      alertTargetId = null;
+    });
+
+    document.getElementById('saveSsidBtn').addEventListener('click', () => {
+      const val = ssidInput.value.trim();
+      if (val) sendCmd(`SET_SSID:${val}`);
+    });
+    document.getElementById('saveDescBtn').addEventListener('click', () => {
+      const val = descInput.value.trim();
+      if (val) sendCmd(`SET_DESC:${val}`);
+    });
+
+    pwdStateBtn.addEventListener('click', () => {
+      stateFlags.pwdEnabled = !stateFlags.pwdEnabled;
+      syncToggleButtonsUI();
+      sendCmd(`SET_PWD:${stateFlags.pwdEnabled ? 1 : 0}:${pwdInput.value.trim()}`);
+    });
+    document.getElementById('savePwdBtn').addEventListener('click', () => {
+      sendCmd(`SET_PWD:${stateFlags.pwdEnabled ? 1 : 0}:${pwdInput.value.trim()}`);
+    });
+
+    reactStateBtn.addEventListener('click', () => {
+      stateFlags.reactions = !stateFlags.reactions;
+      syncToggleButtonsUI();
+      sendCmd(`SET_FEAT:reactions:${stateFlags.reactions ? 1 : 0}`);
+    });
+    reportStateBtn.addEventListener('click', () => {
+      stateFlags.reports = !stateFlags.reports;
+      syncToggleButtonsUI();
+      sendCmd(`SET_FEAT:reports:${stateFlags.reports ? 1 : 0}`);
+    });
+    slowStateBtn.addEventListener('click', () => {
+      stateFlags.slowmode = !stateFlags.slowmode;
+      syncToggleButtonsUI();
+      sendCmd(`SET_FEAT:slowmode:${stateFlags.slowmode ? 1 : 0}`);
+    });
+    document.getElementById('clearBansBtn').addEventListener('click', () => sendCmd('CLEAR_BANS'));
+
+    function sendAdminChat() {
+      const text = adminMsgInput.value.trim().slice(0, 50);
+      if (!text) return;
+      sendCmd(`ADMIN_MSG:${text}`);
+      adminMsgInput.value = '';
+    }
+    document.getElementById('adminSendBtn').addEventListener('click', sendAdminChat);
+    adminMsgInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendAdminChat(); });
+  </script>
+</body>
+</html>
